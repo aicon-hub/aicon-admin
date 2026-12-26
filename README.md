@@ -31,6 +31,9 @@ The token is stored only in the browser's localStorage on your own device. It is
 
 ## Safety
 
+- **Never publish a test post to main.** The dashboard writes straight to the live site, so a sample or test post goes on a branch or a local copy of the site, never on `main`.
+- Every publish reads `main` immediately before writing and bases its commit on that exact commit, and the update is never forced. If `main` moved while a publish was being prepared, GitHub rejects it and nothing lands, so a publish cannot reinstate a post that was deleted in the meantime.
+
 - This repo contains no secrets. Never commit a token.
 - Publishing overwrites nothing silently: if the slug already exists, the dashboard asks before replacing the post, and a revision replaces the post's card on `posts/index.html` instead of adding a second one.
 - The image push asks before replacing a file that is already in the repo.

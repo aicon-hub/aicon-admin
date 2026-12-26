@@ -113,9 +113,16 @@ async function commitFiles(files, message, log){
   const commit = await gh('/repos/' + repo + '/git/commits', {
     method: 'POST', body: JSON.stringify({ message, tree: newTree.sha, parents: [baseSha] }),
   });
-  await gh('/repos/' + repo + '/git/refs/heads/main', {
-    method: 'PATCH', body: JSON.stringify({ sha: commit.sha }),
-  });
+  /* The base is read fresh from main above and this update is never forced, so if main moved
+     meanwhile GitHub rejects it and nothing lands. A post deleted upstream stays deleted. */
+  try {
+    await gh('/repos/' + repo + '/git/refs/heads/main', {
+      method: 'PATCH', body: JSON.stringify({ sha: commit.sha }),
+    });
+  } catch (e) {
+    if (e.status === 409 || e.status === 422) throw new Error('main changed while this was being published, so nothing was written. Publish again.');
+    throw e;
+  }
   log('Pushed: ' + commit.sha.slice(0, 7));
   return commit;
 }
@@ -727,6 +734,7 @@ async function doPublish(){
     }
 
     const commit = await commitFiles(files, 'New post: ' + st.title, log);
+    postsCache = null; /* the live posts list changed, so the next duplicate check must re-read it */
     const cap = captions(st);
     const commitUrl = 'https://github.com/' + repoName() + '/commit/' + commit.sha;
 
