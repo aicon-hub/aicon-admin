@@ -6,7 +6,14 @@ Phone-first admin dashboard for [aicon-hub.github.io](https://aicon-hub.github.i
 
 - **New post** - form tuned to every AiCoN post type (AI tool, Android app, PC/Linux tool, scholarship, govt service, digital safety, learning, offer, event, news). It builds the article HTML in the current site template, adds the card on top of `posts/index.html`, and commits any icon/logo you attach. Deadlines become `data-deadlines` on the card so they show in the site's Closing soon row.
 - **Preview** - renders the article with the live site CSS before anything is committed.
-- **Publish** - one atomic commit through the GitHub API (article + posts/index.html + icon). The repo's existing Pages build then refreshes the home page, search and sitemap. After publishing it gives you the WhatsApp caption and Telegram text to copy, plus an optional one-tap **Send to Telegram** button (dispatches the repo's existing `telegram.yml` workflow, so the bot token stays in GitHub secrets).
+- **Publish** - one atomic commit through the GitHub API (article + posts/index.html + image + both posters). The repo's existing Pages build then refreshes the home page, search and sitemap. After publishing it gives you the WhatsApp caption and Telegram text to copy, plus an optional one-tap **Send to Telegram** button (dispatches the repo's existing `telegram.yml` workflow, so the bot token stays in GitHub secrets).
+- **Checks before anything is committed** - the same rules the publishing scripts apply:
+  - **Duplicate check** (port of `scripts/check_duplicate.py`): same file name, same title, title word overlap of 0.6 or more, or an official page already cited by a live post (GitHub code search over `posts/`, ignoring the house links). A match stops the publish and shows what it found; an explicit tick publishes anyway.
+  - **No en dash or em dash** anywhere in the post. The site's publishing check rejects both, so the dashboard stops and names the field.
+  - **Required**: an official link (the sources line), and an official image as PNG, JPG or WebP (the share preview and both posters are made from it).
+  - **Government posts**: ask once, then require the Malayalam heading and text, add the language toggle, and add the line "Explainer by AiCoN - not a government publication".
+  - **Tested by AiCoN**: the tick needs a one-line note of what was tested, and that note is what the article publishes.
+- **Posters** - every publish draws a 1080x1080 and a 1080x1920 poster from the official image, the title, the first three quick facts and the disclaimer, and commits them to `assets/<slug>/`.
 - **Assets** - push icons, logos and posters into any folder of the site repo.
 - **Posts** - the newest guides as readers see them.
 
@@ -16,8 +23,8 @@ The dashboard talks to GitHub with a fine-grained personal access token that you
 
 1. github.com > Settings > Developer settings > Personal access tokens > Fine-grained tokens > Generate new token.
 2. Name `aicon-admin`, no expiration. The dashboard token does not expire.
-3. Repository access: only `aicon-hub/aicon-hub.github.io`.
-4. Repository permissions: **Contents: Read and write** (required). **Actions: Read and write** (optional, enables the Telegram button).
+3. Repository access: only `aicon-hub/aicon-hub.github.io`. Nothing else.
+4. Repository permissions: **Contents: Read and write** is required; it publishes the article, the card, the image and the posters. **Actions: Read and write** is optional and only needed for the one-tap **Send to Telegram** button, which starts the site's Telegram workflow. Leave every other permission at No access.
 5. Paste the token in the dashboard's Setup tab.
 
 The token is stored only in the browser's localStorage on your own device. It is never committed, never logged, and only ever sent to api.github.com.
@@ -25,7 +32,8 @@ The token is stored only in the browser's localStorage on your own device. It is
 ## Safety
 
 - This repo contains no secrets. Never commit a token.
-- Publishing overwrites nothing silently: if the slug already exists, the dashboard asks before replacing the post.
+- Publishing overwrites nothing silently: if the slug already exists, the dashboard asks before replacing the post, and a revision replaces the post's card on `posts/index.html` instead of adding a second one.
+- The image push asks before replacing a file that is already in the repo.
 - Every publish is a normal git commit, so anything can be reverted from the repo history.
 
 ## Stack

@@ -132,3 +132,11 @@ input[type=file]{font-size:.88rem;color:var(--mute);width:100%}
 .pill{font-size:.78rem;background:var(--card2);border:1px solid var(--line);border-radius:999px;padding:5px 11px;color:var(--mute)}
 .pill b{color:var(--ink)}
 [data-theme="light"] input[type=text],[data-theme="light"] input[type=date],[data-theme="light"] input[type=password],[data-theme="light"] select,[data-theme="light"] textarea{background:#fff}
+
+/* duplicate warning on the publish tab */
+.dupwarn{border:1px solid #e0642a;border-radius:14px;padding:12px 14px;margin:12px 0;background:rgba(255,107,44,.07)}
+.dupwarn h3{margin:0 0 6px;font-size:15px;color:#e0642a}
+.dupwarn ul{margin:8px 0;padding-left:18px}
+.dupwarn li{margin:6px 0;font-size:14px;line-height:1.45}
+.dupwarn li small{display:block;opacity:.75;font-size:12px}
+#f-ml-body,#f-ml-title{font-family:"Noto Sans Malayalam","Manjari","Nirmala UI",system-ui,sans-serif}

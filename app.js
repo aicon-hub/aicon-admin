@@ -62,6 +62,27 @@ function b64decodeText(b){
   const bytes = Uint8Array.from(bin, c => c.charCodeAt(0));
   return new TextDecoder().decode(bytes);
 }
+function posterPath(st, shape){
+  return 'assets/' + st.slug + '/' + (shape === 'tall' ? 'poster-1080x1920.png' : 'poster-1080x1080.png');
+}
+/* Replace the card for this post if one is already there, so a revision never leaves two. */
+function replaceOrInsertCard(idx, card, slug){
+  let found = false;
+  const out = idx.replace(/<article\b[^>]*class="guide-card"[^>]*>[\s\S]*?<\/article>/g, full => {
+    if (!found && full.indexOf('/posts/' + slug + '.html') !== -1) { found = true; return card; }
+    return full;
+  });
+  if (found) return out;
+  const at = idx.indexOf('<article class="guide-card"');
+  if (at === -1) throw new Error('Could not find the card list inside posts/index.html. The site template may have changed.');
+  return idx.slice(0, at) + card + '\n' + idx.slice(at);
+}
+const readFileDataURL = f => new Promise((res, rej) => {
+  const r = new FileReader();
+  r.onload = () => res(r.result);
+  r.onerror = rej;
+  r.readAsDataURL(f);
+});
 const readFileB64 = f => new Promise((res, rej) => {
   const r = new FileReader();
   r.onload = () => res(r.result.split(',')[1]);
@@ -154,6 +175,10 @@ function formState(){
       return i === -1 ? { label: l.trim(), url: l.trim() } : { label: clean(l.slice(0,i)), url: l.slice(i+1).trim() };
     }),
     tested: $('f-tested').checked,
+    testedNote: clean($('f-tested-note').value),
+    govt: $('f-govt').checked,
+    mlTitle: clean($('f-ml-title').value),
+    mlBody: $('f-ml-body').value,
     extra: extraState(type),
   };
 }
@@ -225,12 +250,19 @@ function buildArticle(st){
   const iconAbs = icon ? SITE_BASE + icon : '';
   const firstLink = st.links[0];
 
+  const govt = !!st.govt;
+  const mlTitle = govt ? esc(st.mlTitle || st.title) : '';
+  const mlBody = govt ? bodyToHtml(st.mlBody || '') : '';
+  const langToggle = govt
+    ? '<div class="lang-toggle" role="group" aria-label="Language"><button type="button" data-l="en" aria-pressed="true">English</button><button type="button" data-l="ml" aria-pressed="false" lang="ml">മലയാളം</button></div>'
+    : '';
+
   const facts = st.facts.length
     ? '<h2>Quick facts</h2>\n<ul>\n' + st.facts.map(f => '<li>' + esc(f) + '</li>').join('\n') + '\n</ul>\n' : '';
   const deadline = st.deadline
     ? '<h2>Last date</h2>\n<p><strong>' + esc(st.deadlineLabel || ('Last date: ' + fmtDate(st.deadline))) + '</strong> (' + esc(fmtDate(st.deadline)) + '). Check the official notice before applying; dates can change.</p>\n' : '';
   const tested = st.tested
-    ? '<p><strong>Tested by AiCoN:</strong> we installed and used this ourselves before publishing.</p>\n' : '';
+    ? '<p><strong>Tested by AiCoN:</strong> ' + esc(st.testedNote || 'checked against the official source before publishing') + '</p>\n' : '';
   const sources = st.links.length
     ? '<p>Sources checked ' + esc(d) + ':</p>\n<ul>\n' +
       st.links.map(l => '<li><a href="' + escAttr(l.url) + '" rel="noopener" target="_blank">' + esc(l.label) + '</a></li>').join('\n') +
@@ -263,6 +295,7 @@ function buildArticle(st){
 '<link href="../assets/2026/theme.css?v=20261021dates1" rel="stylesheet"/>\n' +
 '<link href="../assets/2026/cinema.css?v=20261015smooth1" rel="stylesheet"/><script defer="" src="../assets/2026/cinema.js?v=20261015smooth1"></script>\n' +
 '<link href="../assets/2026/refresh-2026.css?v=1" rel="stylesheet"/>\n' +
+(govt ? '<style>' + LANG_CSS + '</style>\n' : '') +
 '<meta name="description" content="' + escAttr(st.summary) + '"/>\n' +
 '<meta property="og:type" content="article"/>\n<meta property="og:site_name" content="AiCoN"/>\n' +
 '<meta property="og:title" content="' + escAttr(st.title) + '"/>\n' +
@@ -276,21 +309,30 @@ function buildArticle(st){
 '<header class="top"><div class="wrap"><a class="brand" href="../index.html">Ai<span>CoN</span></a><nav><a href="index.html">Posts</a><a href="../index.html#contact">Contact</a><a href="about-aicon.html">About AiCoN</a></nav></div></header>\n' +
 '<main class="wrap">\n' +
 '<p class="crumbs"><a href="../index.html">Home</a> / <a href="index.html">Posts</a> / ' + esc(st.title.split(':')[0]) + '</p>\n' +
-'<article class="post"><span class="chip">' + esc(st.chip) + '</span>' + logoImg +
+'<article class="post"' + (govt ? ' data-lang="en"' : '') + '><span class="chip">' + esc(st.chip) + '</span>' + logoImg + langToggle +
+(govt ? '<div class="l-en" lang="en-IN">' : '') +
 '<h1>' + esc(st.title) + '</h1>' +
 '<p class="meta">By AiCoN | Published ' + esc(d) + ' | Sources checked ' + esc(d) + '</p>' +
 '<p class="lead">' + esc(st.lead) + '</p>\n' +
-access + tested + facts + bodyToHtml(st.body) + deadline + sources +
+access + tested + facts + bodyToHtml(st.body) + deadline + (govt ? GOVT_DISCLAIMER + '\n' : '') + sources +
 '<p><a href="index.html">Back to all posts</a></p>\n' +
+(govt ? '</div><div class="l-ml" lang="ml"><h1 lang="ml">' + mlTitle + '</h1>\n' + mlBody + '</div>' : '') +
 '</article></main>\n' +
 '<footer><div class="wrap">&copy; 2026 AiCoN | Your Trusted Tech Companion<br/>Every tool and link verified before sharing.<br/>' +
 '<a href="https://whatsapp.com/channel/0029VawGIGTD38CRJde0fl1c">WhatsApp</a> &middot; <a href="https://t.me/AiCoN4tech">Telegram</a> &middot; ' +
 '<a href="mailto:aicon4tech@proton.me">aicon4tech@proton.me</a> &middot; <a href="mailto:aicon4tech@gmail.com">aicon4tech@gmail.com</a></div></footer>\n' +
+(govt ? '<script>' + LANG_JS + '</script>\n' : '') +
 '</body></html>\n';
 }
 
 /* ---------- card html for posts/index.html ---------- */
 const FALLBACK_SVG = '<svg class="micon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M18.5 15.5l.9 2.6 2.6.9-2.6.9-.9 2.6-.9-2.6-2.6-.9 2.6-.9z"/></svg>';
+
+/* Government posts: English/Malayalam toggle, same markup as the live site. */
+const LANG_CSS = '.lang-toggle{display:flex;gap:8px;margin:14px 0 18px}.lang-toggle button{min-height:44px;padding:8px 20px;border-radius:999px;border:1px solid var(--brand-orange,#ff6b2c);background:transparent;color:inherit;font:inherit;font-weight:600;cursor:pointer}.lang-toggle button[aria-pressed=true]{background:var(--brand-orange,#ff6b2c);color:#16100c}.post[data-lang=en] .l-ml,.post[data-lang=ml] .l-en{display:none}.l-ml{font-family:"Noto Sans Malayalam","Manjari","Nirmala UI","Kohinoor Malayalam",system-ui,sans-serif;line-height:1.75}';
+const LANG_JS = 'document.addEventListener("click",function(e){var b=e.target.closest(".lang-toggle button");if(!b)return;var p=b.closest(".post");p.setAttribute("data-lang",b.dataset.l);p.querySelectorAll(".lang-toggle button").forEach(function(x){x.setAttribute("aria-pressed",x===b?"true":"false")})});';
+const GOVT_DISCLAIMER = '<p><strong>Explainer by AiCoN - not a government publication.</strong> Details can change; check the official source before you act.</p>';
+
 function buildCard(st){
   const d = fmtDate(st.date);
   const url = SITE_BASE + 'posts/' + st.slug + '.html';
@@ -327,6 +369,14 @@ function validate(st){
   if (!st.summary) missing.push('Summary');
   if (!st.lead) missing.push('Lead paragraph');
   if (!st.body.trim()) missing.push('Article body');
+  if (st.govt && !st.mlTitle) missing.push('Malayalam heading');
+  if (st.govt && !st.mlBody.trim()) missing.push('Malayalam text');
+  if (!st.links.length) missing.push('At least one official link (the sources line needs it)');
+  if (!iconFile) missing.push('Official image (used for the share preview and both posters)');
+  if (iconFile && /\.svg$/i.test(iconFile.name)) missing.push('A PNG, JPG or WebP image (SVG does not work in a share preview)');
+  if (st.tested && !st.testedNote) missing.push('What was tested (one line, for the Tested by AiCoN note)');
+  const dash = dashField(st);
+  if (dash) missing.push('No en dash or em dash, found in: ' + dash);
   return missing;
 }
 
@@ -349,6 +399,200 @@ function showPreview(){
   switchTab('tab-preview');
 }
 
+
+/* ---------- duplicate check: port of the site's scripts/check_duplicate.py ---------- */
+let postsCache = null;
+
+function normTitle(x){ return String(x).toLowerCase().replace(/[^a-z0-9\u0d00-\u0d7f]+/g,' ').trim(); }
+
+const DUP_STOP = new Set(('a an the and or of for to in on at by with from is are was were be been this that these those ' +
+  'your you our we it its as into about after before how what why when where who which not no if so also ' +
+  'new free guide 2026 2027 india indian kerala online apply applications application form last date ' +
+  'close closes closing open opens entry entries enter register registration rs check checked here full ' +
+  'details official page site read more all can will may must').split(' '));
+
+const HOUSE = ['icon4tech.blogspot.com', 't.me/aiconictalks', 't.me/AiCoN4tech', 'whatsapp.com/channel',
+  'github.com/aicon-hub', 'fonts.g', 'googletagmanager', 'googletagservices', 'google-analytics',
+  'youtube.com/@iirsoutreachdehradun'];
+
+function dupTokens(t){
+  return new Set((String(t).toLowerCase().match(/[a-z0-9]+/g) || []).filter(w => w.length > 2 && !DUP_STOP.has(w)));
+}
+function jaccard(a, b){
+  const A = dupTokens(a), B = dupTokens(b);
+  if (!A.size && !B.size) return 0;
+  let n = 0; A.forEach(w => { if (B.has(w)) n++; });
+  return n / (A.size + B.size - n);
+}
+function normUrl(u){
+  try { return String(u).split('#')[0].replace(/\/$/, ''); } catch (e) { return ''; }
+}
+function externalUrls(html){
+  const body = (html.match(/<article\b[\s\S]*?<\/article>/) || [html])[0];
+  const out = new Set();
+  for (const m of body.matchAll(/href="(https?:\/\/[^"]+)"/g)) {
+    const u = normUrl(m[1]);
+    if (!u) continue;
+    let host = '';
+    try { host = new URL(u).hostname.toLowerCase(); } catch (e) { continue; }
+    if (host.includes('aicon-hub.github.io') || HOUSE.some(h => u.includes(h) || host.includes(h))) continue;
+    out.add(u);
+  }
+  return out;
+}
+
+async function livePosts(){
+  if (postsCache) return postsCache;
+  const r = await fetch(SITE_BASE + 'posts/index.html', { cache: 'no-store' });
+  if (!r.ok) throw new Error('the posts list returned ' + r.status);
+  const t = await r.text();
+  postsCache = [...t.matchAll(/<article\b[^>]*class="guide-card"[^>]*>[\s\S]*?<\/article>/g)].map(m => {
+    const h = m[0];
+    const title = ((h.match(/<h3><a[^>]*>([\s\S]*?)<\/a>/) || [])[1] || '').replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').trim();
+    const href = ((h.match(/<h3><a[^>]*href="([^"]+)"/) || [])[1] || '');
+    const tag = ((h.match(/<span[^>]*class="tag"[^>]*>([\s\S]*?)<\/span>/) || [])[1] || '').trim();
+    const date = ((h.match(/<small>([^<]+)<\/small>/) || [])[1] || '').trim();
+    const url = href.startsWith('http') ? href : SITE_BASE + 'posts/' + href.replace(/^\.\.\/posts\//, '');
+    return { title: title, url: url, tag: tag, date: date };
+  });
+  return postsCache;
+}
+
+/* Stops on: same slug, same title, title token overlap >= 0.6, or a shared official page with
+   title overlap >= 0.3. The official-page test reads the closest dozen posts, not all 800. */
+async function findDuplicates(st){
+  const out = [], seen = new Set();
+  const push = d => { if (!seen.has(d.url)) { seen.add(d.url); out.push(d); } };
+  const cand = new Set((st.links || []).map(l => normUrl(l.url)).filter(Boolean));
+  let posts = [];
+  try { posts = await livePosts(); }
+  catch (e) { return [{ title: 'Could not read the live posts list', url: SITE_BASE + 'posts/index.html', tag: '', date: '', reason: e.message }]; }
+
+  const near = [];
+  for (const p of posts) {
+    const pslug = (p.url.match(/\/posts\/([^/]+)\.html$/) || [])[1] || '';
+    if (pslug && pslug === st.slug) { push(Object.assign({ reason: 'Same file name (slug)' }, p)); continue; }
+    if (normTitle(p.title) === normTitle(st.title)) { push(Object.assign({ reason: 'Same title' }, p)); continue; }
+    const j = jaccard(st.title, p.title);
+    if (j >= 0.6) push(Object.assign({ reason: 'Title overlap ' + j.toFixed(2) }, p));
+    else if (j >= 0.3) near.push({ p: p, j: j });
+  }
+
+  // Official page cited by an existing post: GitHub code search over the posts folder.
+  // This is the same test as check_duplicate.py's shared-URL rule, without downloading 800 posts.
+  for (const u of [...cand].slice(0, 4)) {
+    try {
+      const res = await gh('/search/code?per_page=10&q=' + encodeURIComponent('"' + u + '" repo:' + repoName()));
+      const items = (res.items || []).filter(i => /^posts\/[^/]+\.html$/.test(i.path) && !/(index|article-template)\.html$/.test(i.path));
+      if (!items.length || items.length > 3) continue;
+      for (const it of items) {
+        const slug = it.path.replace(/^posts\//, '').replace(/\.html$/, '');
+        const known = posts.find(p => p.url.indexOf('/posts/' + slug + '.html') !== -1) || { title: it.path, url: SITE_BASE + it.path, tag: '', date: '' };
+        push(Object.assign({ reason: 'Same official page: ' + u }, known));
+      }
+    } catch (e) { /* search unavailable or rate limited: the title checks below still run */ }
+  }
+
+  near.sort((a, b) => b.j - a.j);
+  await Promise.all(near.slice(0, 12).map(async item => {
+    try {
+      const r = await fetch(item.p.url, { cache: 'no-store' });
+      if (!r.ok) return;
+      const shared = [...externalUrls(await r.text())].filter(u => cand.has(u));
+      if (shared.length) push(Object.assign({ reason: 'Same official page: ' + shared.slice(0, 2).join(', ') + ' (title overlap ' + item.j.toFixed(2) + ')' }, item.p));
+    } catch (e) { /* a post that will not load cannot be compared */ }
+  }));
+
+  try {
+    const r = await fetch(SITE_BASE + 'posts/' + st.slug + '.html', { method: 'HEAD', cache: 'no-store' });
+    if (r.ok) push({ title: 'posts/' + st.slug + '.html', url: SITE_BASE + 'posts/' + st.slug + '.html', tag: '', date: '', reason: 'A page already exists at this address' });
+  } catch (e) { /* offline: the posts list check above already reported it */ }
+  return out;
+}
+
+function renderDupBlock(list){
+  const box = $('dup-block');
+  if (!box) return;
+  if (!list.length) { box.hidden = true; box.innerHTML = ''; $('btn-publish').disabled = false; return; }
+  box.hidden = false;
+  box.innerHTML = '<div class="dupwarn"><h3>Possible duplicate</h3>' +
+    '<p class="hint">AiCoN keeps one page per scheme and updates it. The site already has ' + (list.length === 1 ? 'this' : 'these') + ':</p>' +
+    '<ul>' + list.slice(0, 8).map(d =>
+      '<li><a href="' + escAttr(d.url) + '" target="_blank" rel="noopener">' + esc(d.title) + '</a>' +
+      '<small>' + esc(d.reason) + (d.tag ? ' &middot; ' + esc(d.tag) : '') + (d.date ? ' &middot; ' + esc(d.date) : '') + '</small></li>').join('') +
+    '</ul>' +
+    '<p class="hint">Update the existing page instead, or change this title and file name if it really is a different post.</p>' +
+    '<label class="chk"><input type="checkbox" id="dup-ok"/> <span>I checked these. This is a new post, publish it anyway.</span></label></div>';
+  $('btn-publish').disabled = true;
+  const ok = $('dup-ok');
+  if (ok) ok.addEventListener('change', () => { $('btn-publish').disabled = !ok.checked; });
+}
+
+/* ---------- en dash / em dash, which the site's publishing check rejects ---------- */
+function dashField(st){
+  const fields = [['Title', st.title], ['Summary', st.summary], ['Lead paragraph', st.lead],
+    ['Article body', st.body], ['Malayalam heading', st.mlTitle], ['Malayalam text', st.mlBody],
+    ['Deadline label', st.deadlineLabel]].concat((st.facts || []).map((f, i) => ['Quick fact ' + (i + 1), f]))
+    .concat((st.links || []).map((l, i) => ['Link ' + (i + 1), l.label + ' ' + l.url]));
+  for (const f of fields) if (/[\u2013\u2014]/.test(String(f[1] || ''))) return f[0];
+  return null;
+}
+
+/* ---------- posters: 1080x1080 and 1080x1920 ---------- */
+function loadImage(src){
+  return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
+}
+function wrapLines(ctx, text, maxW){
+  const words = String(text).split(/\s+/);
+  const lines = []; let line = '';
+  for (const w of words) {
+    const t = line ? line + ' ' + w : w;
+    if (ctx.measureText(t).width > maxW && line) { lines.push(line); line = w; } else line = t;
+  }
+  if (line) lines.push(line);
+  return lines;
+}
+async function makePoster(st, w, h, imgSrc){
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const x = c.getContext('2d');
+  x.fillStyle = '#ffffff'; x.fillRect(0, 0, w, h);
+  x.fillStyle = '#ff6b2c'; x.fillRect(0, 0, w, Math.round(h * 0.014));
+  const pad = Math.round(w * 0.08);
+  const boxW = w - pad * 2;
+  let y = Math.round(h * 0.09);
+  try {
+    const img = await loadImage(imgSrc);
+    const boxH = Math.round(h * 0.40);
+    const scale = Math.min(boxW / img.width, boxH / img.height);
+    const dw = Math.round(img.width * scale), dh = Math.round(img.height * scale);
+    x.drawImage(img, pad + Math.round((boxW - dw) / 2), y + Math.round((boxH - dh) / 2), dw, dh);
+    y += boxH + Math.round(h * 0.05);
+  } catch (e) { y += Math.round(h * 0.05); }
+  const tSize = Math.round(w * 0.062);
+  x.fillStyle = '#16100c'; x.textAlign = 'left'; x.textBaseline = 'top';
+  x.font = '700 ' + tSize + 'px Comfortaa, Poppins, sans-serif';
+  for (const line of wrapLines(x, st.title, boxW)) { x.fillText(line, pad, y); y += Math.round(tSize * 1.22); }
+  const facts = (st.facts || []).slice(0, 3);
+  if (facts.length) {
+    y += Math.round(h * 0.025);
+    const fSize = Math.round(w * 0.034);
+    for (const f of facts) {
+      x.font = '500 ' + fSize + 'px Inter, sans-serif';
+      x.fillStyle = '#ff6b2c'; x.fillText('•', pad, y);
+      x.fillStyle = '#2b2b2b';
+      const lines = wrapLines(x, f, boxW - Math.round(w * 0.05));
+      lines.forEach((line, k) => x.fillText(line, pad + Math.round(w * 0.05), y + k * Math.round(fSize * 1.25)));
+      y += lines.length * Math.round(fSize * 1.25) + Math.round(h * 0.012);
+    }
+  }
+  const dSize = Math.round(w * 0.026);
+  x.font = '600 ' + dSize + 'px Inter, sans-serif'; x.fillStyle = '#6a6a6a';
+  x.fillText(st.govt ? 'Explainer by AiCoN - not a government publication' : 'Verified by AiCoN', pad, h - Math.round(h * 0.062));
+  x.fillStyle = '#ff6b2c';
+  x.fillText('aicon-hub.github.io', pad, h - Math.round(h * 0.032));
+  return c.toDataURL('image/png').split(',')[1];
+}
+
 /* ---------- publish ---------- */
 function logTo(el, msg){
   el.hidden = false;
@@ -368,6 +612,14 @@ async function doPublish(){
     if (!lastArticle) lastArticle = buildArticle(st);
     const card = buildCard(st);
 
+    const dups = await findDuplicates(st);
+    if (dups.length && !($('dup-ok') && $('dup-ok').checked)) {
+      renderDupBlock(dups);
+      log('Stopped. ' + dups.length + ' existing post(s) match this one, so nothing was published.');
+      $('btn-publish').disabled = false;
+      return;
+    }
+
     log('Checking for an existing post with this slug...');
     let exists = false;
     try { await gh('/repos/' + repoName() + '/contents/posts/' + st.slug + '.html'); exists = true; } catch(e){ if (e.status !== 404) throw e; }
@@ -375,13 +627,13 @@ async function doPublish(){
       $('btn-publish').disabled = false; log('Cancelled.'); return;
     }
 
+    const dash = dashField(st);
+    if (dash) { log('Stopped: ' + dash + ' contains an en dash or em dash. The site check rejects both; use a hyphen.'); $('btn-publish').disabled = false; return; }
+
     log('Fetching posts/index.html...');
     const idxFile = await gh('/repos/' + repoName() + '/contents/posts/index.html');
     const idx = b64decodeText(idxFile.content);
-    const mark = '<article class="guide-card"';
-    const at = idx.indexOf(mark);
-    if (at === -1) throw new Error('Could not find the card list inside posts/index.html. The site template may have changed.');
-    const newIdx = idx.slice(0, at) + card + '\n' + idx.slice(at);
+    const newIdx = replaceOrInsertCard(idx, card, st.slug);
 
     const files = [
       { path: 'posts/' + st.slug + '.html', text: lastArticle },
@@ -389,8 +641,12 @@ async function doPublish(){
     ];
     if (iconFile) {
       const p = iconPath(st);
-      log('Reading icon ' + iconFile.name + '...');
+      log('Reading image ' + iconFile.name + '...');
       files.push({ path: p, b64: await readFileB64(iconFile) });
+      log('Drawing the 1080x1080 and 1080x1920 posters...');
+      const src = iconURL || (await readFileDataURL(iconFile));
+      files.push({ path: posterPath(st, 'square'), b64: await makePoster(st, 1080, 1080, src) });
+      files.push({ path: posterPath(st, 'tall'), b64: await makePoster(st, 1080, 1920, src) });
     }
 
     const commit = await commitFiles(files, 'New post: ' + st.title, log);
@@ -402,6 +658,10 @@ async function doPublish(){
       '<p class="hint">The site rebuilds in about a minute, then the post is live.</p>' +
       '<p><a href="' + cap.url + '" target="_blank" rel="noopener">' + cap.url + '</a><br/>' +
       '<a href="' + commitUrl + '" target="_blank" rel="noopener">View commit</a></p>' +
+      '<h3 style="margin-top:14px">Posters</h3>' +
+      '<p class="hint">1080x1080 for WhatsApp, 1080x1920 for status. They go live with the site build.</p>' +
+      '<p><a href="' + SITE_BASE + posterPath(st, 'square') + '" target="_blank" rel="noopener">Square poster</a> &middot; ' +
+      '<a href="' + SITE_BASE + posterPath(st, 'tall') + '" target="_blank" rel="noopener">Tall poster</a></p>' +
       '<h3 style="margin-top:14px">WhatsApp caption</h3>' +
       '<textarea rows="4" id="cap-wa" readonly></textarea>' +
       '<button class="copybtn" data-copy="cap-wa" type="button">Copy WhatsApp caption</button>' +
@@ -477,6 +737,14 @@ async function pushAssets(){
     for (const f of assetFiles) {
       log('Reading ' + f.file.name + '...');
       files.push({ path: folder + f.name, b64: await readFileB64(f.file) });
+    }
+    const existing = [];
+    for (const f of files) {
+      try { await gh('/repos/' + repoName() + '/contents/' + f.path); existing.push(f.path); }
+      catch (e) { if (e.status !== 404) throw e; }
+    }
+    if (existing.length && !confirm('These files already exist and will be replaced:\n' + existing.join('\n') + '\n\nReplace them?')) {
+      log('Cancelled. Nothing was pushed.'); $('btn-assets-push').disabled = false; return;
     }
     const commit = await commitFiles(files, 'Assets: ' + files.map(f => f.path.split('/').pop()).join(', '), log);
     log('Live after the next site rebuild.');
@@ -554,10 +822,13 @@ function renderPublishSummary(){
     '<p><b>' + esc(st.title || '(no title yet)') + '</b></p>' +
     '<p class="hint">' + esc(st.summary || '') + '</p>' +
     '<p class="hint">One commit with ' + files.length + ' file(s):<br/>' + files.map(esc).join('<br/>') + '</p>';
+  const box = $('dup-block');
+  if (box) { box.hidden = true; box.innerHTML = ''; }
+  if (st.title && st.slug) findDuplicates(st).then(renderDupBlock).catch(() => {});
 }
 
 /* ---------- draft autosave ---------- */
-const DRAFT_FIELDS = ['f-type','f-chip','f-cat','f-date','f-slug','f-title','f-summary','f-lead','f-facts','f-body','f-deadline','f-deadline-label','f-links','f-tested'];
+const DRAFT_FIELDS = ['f-type','f-chip','f-cat','f-date','f-slug','f-title','f-summary','f-lead','f-facts','f-body','f-deadline','f-deadline-label','f-links','f-tested','f-tested-note','f-govt','f-ml-title','f-ml-body'];
 function saveDraft(){
   const d = {};
   for (const id of DRAFT_FIELDS) {
@@ -595,7 +866,18 @@ function init(){
     const t = TYPES[$('f-type').value];
     $('f-chip').value = t.chip;
     $('f-cat').value = t.cat;
+    if ($('f-type').value === 'govt') { $('f-govt').checked = true; $('govt-extra').hidden = false; }
     renderExtra(); saveDraft();
+  });
+
+  $('f-govt').addEventListener('change', () => {
+    $('govt-extra').hidden = !$('f-govt').checked;
+    saveDraft();
+  });
+
+  $('f-tested').addEventListener('change', () => {
+    $('tested-wrap').hidden = !$('f-tested').checked;
+    saveDraft();
   });
   $('f-type').value = 'ai';
   $('f-chip').value = TYPES.ai.chip;
@@ -667,6 +949,8 @@ function init(){
   if (s.repo) $('s-repo').value = s.repo;
 
   loadDraft();
+  $('govt-extra').hidden = !$('f-govt').checked;
+  $('tested-wrap').hidden = !$('f-tested').checked;
   document.querySelectorAll('#tab-new input, #tab-new textarea, #tab-new select').forEach(el =>
     el.addEventListener('input', saveDraft));
 

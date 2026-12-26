@@ -70,12 +70,26 @@
         <textarea id="f-links" rows="3" placeholder="Official site | https://example.com&#10;Play Store | https://play.google.com/..."></textarea>
       </label>
 
-      <label class="fld"><span>Icon / logo <small>(optional, committed with the post)</small></span>
-        <input id="f-icon" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml"/>
+      <label class="fld"><span>Official image <small>(required: the share preview and both posters are made from it)</small></span>
+        <input id="f-icon" type="file" accept="image/png,image/jpeg,image/webp"/>
       </label>
       <div id="icon-preview"></div>
 
       <label class="chk"><input type="checkbox" id="f-tested"/> <span>Tested by AiCoN <small>(adds a tested note to the article)</small></span></label>
+      <label class="fld" id="tested-wrap" hidden><span>What was tested <small>(one line, published in the article)</small></span>
+        <input id="f-tested-note" type="text" placeholder="Installed it and completed a signup on Android 14"/>
+      </label>
+
+      <label class="chk"><input type="checkbox" id="f-govt"/> <span>Government post <small>(a government scheme, service or notice)</small></span></label>
+      <div id="govt-extra" hidden>
+        <label class="fld"><span>Malayalam heading <small>(required for government posts)</small></span>
+          <input id="f-ml-title" type="text" lang="ml"/>
+        </label>
+        <label class="fld"><span>Malayalam text <small>(required; same markup as the article body)</small></span>
+          <textarea id="f-ml-body" rows="8" lang="ml"></textarea>
+        </label>
+        <p class="hint">Government posts go out with the Malayalam version and the line "Explainer by AiCoN - not a government publication".</p>
+      </div>
 
       <div class="btnrow">
         <button class="btn ghost" id="btn-clear" type="button">Clear</button>
@@ -101,6 +115,7 @@
     <div class="card" id="publish-card">
       <h2>Publish</h2>
       <div id="publish-summary"></div>
+      <div id="dup-block" hidden></div>
       <div class="btnrow">
         <button class="btn ghost" id="btn-pub-back" type="button">Back</button>
         <button class="btn primary" id="btn-publish" type="button">Publish to site</button>
@@ -160,15 +175,17 @@
       <ol class="steps">
         <li>Open <b>github.com</b> &rarr; your photo &rarr; <b>Settings</b> &rarr; <b>Developer settings</b> &rarr; <b>Personal access tokens</b> &rarr; <b>Fine-grained tokens</b> &rarr; <b>Generate new token</b>.</li>
         <li>Name: <b>aicon-admin</b>. Expiration: <b>No expiration</b> (the dashboard token does not expire).</li>
-        <li>Repository access: <b>Only select repositories</b> &rarr; pick <b>aicon-hub.github.io</b>.</li>
-        <li>Permissions &rarr; Repository permissions: set <b>Contents: Read and write</b>. Also set <b>Actions: Read and write</b> if you want the one-tap Telegram publish button.</li>
+        <li>Repository access: <b>Only select repositories</b> &rarr; pick <b>aicon-hub.github.io</b>. Nothing else.</li>
+        <li>Permissions &rarr; Repository permissions: <b>Contents: Read and write</b> is required. That is what publishes the article, adds its card on the posts page, pushes the image and the two posters.</li>
+        <li>Optional: <b>Actions: Read and write</b>, only if you want the one-tap <b>Send to Telegram</b> button, because that button starts the site's Telegram workflow. Without it, copy the Telegram text and post it yourself.</li>
+        <li>Everything else stays at <b>No access</b>. The dashboard needs nothing more.</li>
         <li>Generate, copy the token, paste it above and tap Save.</li>
       </ol>
       <p class="hint">The token is stored only in this browser's local storage. It is never sent anywhere except api.github.com, and it is never committed to any repo.</p>
     </div>
     <div class="card">
       <h2>About</h2>
-      <p class="hint">AiCoN Admin publishes guides to aicon-hub.github.io through the GitHub API. Each publish is one commit: the article, its card on the posts page, and any icon you attached. The site's build then refreshes search, the home page and the sitemap.</p>
+      <p class="hint">AiCoN Admin publishes guides to aicon-hub.github.io through the GitHub API. Each publish is one commit: the article, its card on the posts page, the image and the two posters. Before anything is committed it checks the new post against every post already on the site, refuses en and em dashes, and requires an official link, an image and, for government posts, the Malayalam version. The site's build then refreshes search, the home page and the sitemap.</p>
     </div>
   </section>
 
