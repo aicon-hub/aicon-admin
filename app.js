@@ -563,7 +563,7 @@ async function makePoster(st, w, h, imgSrc){
   let y = Math.round(h * 0.09);
   try {
     const img = await loadImage(imgSrc);
-    const boxH = Math.round(h * 0.38);
+    const boxH = Math.round(h * (st.title.length > 70 ? 0.30 : 0.38));
     const scale = Math.min(boxW / img.width, boxH / img.height);
     const dw = Math.round(img.width * scale), dh = Math.round(img.height * scale);
     x.drawImage(img, pad + Math.round((boxW - dw) / 2), y + Math.round((boxH - dh) / 2), dw, dh);
