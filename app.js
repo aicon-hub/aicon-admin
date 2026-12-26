@@ -177,6 +177,7 @@ function formState(){
     tested: $('f-tested').checked,
     testedNote: clean($('f-tested-note').value),
     govt: $('f-govt').checked,
+    source: clean($('f-source').value),
     mlTitle: clean($('f-ml-title').value),
     mlBody: $('f-ml-body').value,
     extra: extraState(type),
@@ -316,7 +317,7 @@ function buildArticle(st){
 '<p class="lead">' + esc(st.lead) + '</p>\n' +
 access + tested + facts + bodyToHtml(st.body) + deadline + (govt ? GOVT_DISCLAIMER + '\n' : '') + sources +
 '<p><a href="index.html">Back to all posts</a></p>\n' +
-(govt ? '</div><div class="l-ml" lang="ml"><h1 lang="ml">' + mlTitle + '</h1>\n' + mlBody + '</div>' : '') +
+(govt ? '</div><div class="l-ml" lang="ml"><h1 lang="ml">' + mlTitle + '</h1>\n' + mlBody + GOVT_DISCLAIMER_ML + '</div>' : '') +
 '</article></main>\n' +
 '<footer><div class="wrap">&copy; 2026 AiCoN | Your Trusted Tech Companion<br/>Every tool and link verified before sharing.<br/>' +
 '<a href="https://whatsapp.com/channel/0029VawGIGTD38CRJde0fl1c">WhatsApp</a> &middot; <a href="https://t.me/AiCoN4tech">Telegram</a> &middot; ' +
@@ -332,6 +333,8 @@ const FALLBACK_SVG = '<svg class="micon" viewBox="0 0 24 24" aria-hidden="true">
 const LANG_CSS = '.lang-toggle{display:flex;gap:8px;margin:14px 0 18px}.lang-toggle button{min-height:44px;padding:8px 20px;border-radius:999px;border:1px solid var(--brand-orange,#ff6b2c);background:transparent;color:inherit;font:inherit;font-weight:600;cursor:pointer}.lang-toggle button[aria-pressed=true]{background:var(--brand-orange,#ff6b2c);color:#16100c}.post[data-lang=en] .l-ml,.post[data-lang=ml] .l-en{display:none}.l-ml{font-family:"Noto Sans Malayalam","Manjari","Nirmala UI","Kohinoor Malayalam",system-ui,sans-serif;line-height:1.75}';
 const LANG_JS = 'document.addEventListener("click",function(e){var b=e.target.closest(".lang-toggle button");if(!b)return;var p=b.closest(".post");p.setAttribute("data-lang",b.dataset.l);p.querySelectorAll(".lang-toggle button").forEach(function(x){x.setAttribute("aria-pressed",x===b?"true":"false")})});';
 const GOVT_DISCLAIMER = '<p><strong>Explainer by AiCoN - not a government publication.</strong> Details can change; check the official source before you act.</p>';
+const GOVT_DISCLAIMER_ML = '<p><strong>AiCoN \u0d35\u0d3f\u0d36\u0d26\u0d40\u0d15\u0d30\u0d23\u0d02 - \u0d38\u0d7c\u0d15\u0d4d\u0d15\u0d3e\u0d7c \u0d2a\u0d4d\u0d30\u0d38\u0d3f\u0d26\u0d4d\u0d27\u0d40\u0d15\u0d30\u0d23\u0d2e\u0d32\u0d4d\u0d32.</strong> \u0d35\u0d3f\u0d36\u0d26\u0d3e\u0d02\u0d36\u0d19\u0d4d\u0d19\u0d7e \u0d2e\u0d3e\u0d31\u0d3e\u0d02; \u0d14\u0d26\u0d4d\u0d2f\u0d4b\u0d17\u0d3f\u0d15 \u0d09\u0d31\u0d35\u0d3f\u0d1f\u0d02 \u0d2a\u0d30\u0d3f\u0d36\u0d4b\u0d27\u0d3f\u0d15\u0d4d\u0d15\u0d41\u0d15.</p>';
+const ML_DISCLAIMER_LINE = 'AiCoN \u0d35\u0d3f\u0d36\u0d26\u0d40\u0d15\u0d30\u0d23\u0d02 - \u0d38\u0d7c\u0d15\u0d4d\u0d15\u0d3e\u0d7c \u0d2a\u0d4d\u0d30\u0d38\u0d3f\u0d26\u0d4d\u0d27\u0d40\u0d15\u0d30\u0d23\u0d2e\u0d32\u0d4d\u0d32.';
 
 function buildCard(st){
   const d = fmtDate(st.date);
@@ -552,66 +555,114 @@ function wrapLines(ctx, text, maxW){
   if (line) lines.push(line);
   return lines;
 }
+function drawBrand(x, logo, px, py, size){
+  if (logo) { try { x.drawImage(logo, px, py, size, size); } catch (e) {} }
+  x.fillStyle = '#16100c';
+  x.textAlign = 'left'; x.textBaseline = 'middle';
+  x.font = '700 ' + Math.round(size * 0.72) + 'px Comfortaa, Poppins, sans-serif';
+  x.fillText('AiCoN', px + size + Math.round(size * 0.3), py + size * 0.52);
+  x.textBaseline = 'top';
+}
 async function makePoster(st, w, h, imgSrc){
   const c = document.createElement('canvas'); c.width = w; c.height = h;
   const x = c.getContext('2d');
+  const tall = h > w;
   x.fillStyle = '#ffffff'; x.fillRect(0, 0, w, h);
-  x.fillStyle = '#ff6b2c'; x.fillRect(0, 0, w, Math.round(h * 0.014));
+  x.fillStyle = '#ff6b2c';
+  x.fillRect(0, 0, w, Math.round(h * 0.014));
+  x.fillRect(0, h - Math.round(h * 0.014), w, Math.round(h * 0.014));
+
   const pad = Math.round(w * 0.08);
   const boxW = w - pad * 2;
-  const footerTop = h - Math.round(h * 0.105);
-  let y = Math.round(h * 0.09);
-  try {
-    const img = await loadImage(imgSrc);
-    const boxH = Math.round(h * (st.title.length > 70 ? 0.30 : 0.38));
-    const scale = Math.min(boxW / img.width, boxH / img.height);
-    const dw = Math.round(img.width * scale), dh = Math.round(img.height * scale);
-    x.drawImage(img, pad + Math.round((boxW - dw) / 2), y + Math.round((boxH - dh) / 2), dw, dh);
-    y += boxH + Math.round(h * 0.045);
-  } catch (e) { y += Math.round(h * 0.045); }
-
   const facts = (st.facts || []).slice(0, 3);
-  const fSize = Math.round(w * 0.034);
-  const fStep = Math.round(fSize * 1.25);
-  const factsRoom = facts.length ? Math.round(h * 0.02) + facts.length * fStep : 0;
+  const dSize = Math.round(w * (tall ? 0.030 : 0.026));
+  const logoSize = Math.round(w * (tall ? 0.062 : 0.055));
 
-  /* shrink the title until the title and the three facts fit above the footer */
-  let tSize = Math.round(w * 0.062);
-  const minSize = Math.round(w * 0.040);
-  let titleLines = [];
-  for (;;) {
+  /* footer text, bottom up: logo row, Malayalam disclaimer, English disclaimer, source line */
+  const srcLine = 'Source: ' + (st.source || (st.links[0] ? st.links[0].label : 'AiCoN')) + '. Checked ' + fmtDate(st.date) + '.';
+  const discLine = st.govt ? 'Explainer by AiCoN - not a government publication.' : 'Verified by AiCoN.';
+  const footerLines = [{ t: discLine, font: '600 ' + dSize + 'px Inter, sans-serif', c: '#6a6a6a' }];
+  if (st.govt) footerLines.push({ t: ML_DISCLAIMER_LINE, font: '600 ' + dSize + 'px "Noto Sans Malayalam", Inter, sans-serif', c: '#6a6a6a' });
+  footerLines.push({ t: srcLine, font: '500 ' + Math.round(dSize * 0.95) + 'px Inter, sans-serif', c: '#8a8a8a' });
+
+  const bottomPad = Math.round(h * 0.040);
+  const rowGap = Math.round(dSize * 1.5);
+  const footerHeight = bottomPad + logoSize + Math.round(h * 0.024) + footerLines.length * rowGap + Math.round(h * 0.020);
+  const footerTop = h - footerHeight;
+
+  /* content: image, title, three facts, sized to fill down to the footer */
+  const fSize = Math.round(w * (tall ? 0.040 : 0.034));
+  const tMax = Math.round(w * (tall ? 0.074 : 0.062));
+  const tMin = Math.round(w * (tall ? 0.050 : 0.040));
+  const gapTop = Math.round(h * 0.026), gapMid = Math.round(h * 0.020), gapFact = Math.round(h * 0.011);
+  const topPad = Math.round(h * 0.062);
+  const minImg = Math.round(h * (tall ? 0.30 : 0.22));
+  let tSize = tMax, titleLines = [], titleH = 0, factsH = 0;
+  const measure = () => {
     x.font = '700 ' + tSize + 'px Comfortaa, Poppins, sans-serif';
     titleLines = wrapLines(x, st.title, boxW);
-    const used = titleLines.length * Math.round(tSize * 1.22) + factsRoom;
-    if (y + used <= footerTop || tSize <= minSize) break;
+    titleH = titleLines.length * Math.round(tSize * 1.2);
+    x.font = '500 ' + fSize + 'px Inter, sans-serif';
+    factsH = 0;
+    for (const f of facts) factsH += wrapLines(x, f, boxW - Math.round(w * 0.05)).length * Math.round(fSize * 1.3);
+  };
+  for (;;) {
+    measure();
+    const room = footerTop - topPad - titleH - factsH - gapTop - gapMid - facts.length * gapFact;
+    if (room >= minImg || tSize <= tMin) break;
     tSize -= Math.round(w * 0.004);
   }
-  x.fillStyle = '#16100c'; x.textAlign = 'left'; x.textBaseline = 'top';
+  measure();
+  const imgH = Math.max(minImg, footerTop - topPad - titleH - factsH - gapTop - gapMid - facts.length * gapFact);
+
+  let y = topPad;
+  try {
+    const img = await loadImage(imgSrc);
+    const scale = Math.min(boxW / img.width, imgH / img.height);
+    const dw = Math.round(img.width * scale), dh = Math.round(img.height * scale);
+    x.drawImage(img, pad + Math.round((boxW - dw) / 2), y + Math.round((imgH - dh) / 2), dw, dh);
+  } catch (e) {}
+  y += imgH + gapTop;
+
+  x.textAlign = 'left'; x.textBaseline = 'top';
+  x.fillStyle = '#16100c';
   x.font = '700 ' + tSize + 'px Comfortaa, Poppins, sans-serif';
   for (const line of titleLines) {
-    if (y + Math.round(tSize * 1.22) > footerTop) break;
+    if (y + Math.round(tSize * 1.2) > footerTop) break;
     x.fillText(line, pad, y);
-    y += Math.round(tSize * 1.22);
+    y += Math.round(tSize * 1.2);
   }
 
-  if (facts.length) {
-    y += Math.round(h * 0.02);
-    for (const f of facts) {
-      x.font = '500 ' + fSize + 'px Inter, sans-serif';
-      const lines = wrapLines(x, f, boxW - Math.round(w * 0.05));
-      if (y + lines.length * fStep > footerTop) break;
-      x.fillStyle = '#ff6b2c'; x.fillText('\u2022', pad, y);
-      x.fillStyle = '#2b2b2b';
-      lines.forEach((line, k) => x.fillText(line, pad + Math.round(w * 0.05), y + k * fStep));
-      y += lines.length * fStep + Math.round(h * 0.012);
-    }
+  y += gapMid;
+  for (const f of facts) {
+    x.font = '500 ' + fSize + 'px Inter, sans-serif';
+    const lines = wrapLines(x, f, boxW - Math.round(w * 0.05));
+    const step = Math.round(fSize * 1.3);
+    if (y + lines.length * step > footerTop) break;
+    x.fillStyle = '#ff6b2c'; x.fillText('\u2022', pad, y);
+    x.fillStyle = '#2b2b2b';
+    lines.forEach((line, k) => x.fillText(line, pad + Math.round(w * 0.05), y + k * step));
+    y += lines.length * step + gapFact;
   }
 
-  const dSize = Math.round(w * 0.026);
-  x.font = '600 ' + dSize + 'px Inter, sans-serif'; x.fillStyle = '#6a6a6a';
-  x.fillText(st.govt ? 'Explainer by AiCoN - not a government publication' : 'Verified by AiCoN', pad, h - Math.round(h * 0.062));
+  /* footer */
+  let ly = h - bottomPad - logoSize - Math.round(h * 0.024);
+  for (let i = footerLines.length - 1; i >= 0; i--) {
+    ly -= rowGap;
+    x.font = footerLines[i].font;
+    x.fillStyle = footerLines[i].c;
+    x.fillText(footerLines[i].t, pad, ly);
+  }
+  let logo = null;
+  try { logo = await loadImage('icon.svg'); } catch (e) { logo = null; }
+  const logoY = h - bottomPad - logoSize;
+  drawBrand(x, logo, pad, logoY, logoSize);
+  x.textAlign = 'right'; x.textBaseline = 'middle';
   x.fillStyle = '#ff6b2c';
-  x.fillText('aicon-hub.github.io', pad, h - Math.round(h * 0.032));
+  x.font = '600 ' + Math.round(dSize * 0.95) + 'px Inter, sans-serif';
+  x.fillText('aicon-hub.github.io', w - pad, logoY + logoSize * 0.52);
+  x.textAlign = 'left'; x.textBaseline = 'top';
+
   return c.toDataURL('image/png').split(',')[1];
 }
 
@@ -850,7 +901,7 @@ function renderPublishSummary(){
 }
 
 /* ---------- draft autosave ---------- */
-const DRAFT_FIELDS = ['f-type','f-chip','f-cat','f-date','f-slug','f-title','f-summary','f-lead','f-facts','f-body','f-deadline','f-deadline-label','f-links','f-tested','f-tested-note','f-govt','f-ml-title','f-ml-body'];
+const DRAFT_FIELDS = ['f-type','f-chip','f-cat','f-date','f-slug','f-title','f-summary','f-lead','f-facts','f-body','f-deadline','f-deadline-label','f-links','f-tested','f-tested-note','f-govt','f-ml-title','f-ml-body','f-source'];
 function saveDraft(){
   const d = {};
   for (const id of DRAFT_FIELDS) {
