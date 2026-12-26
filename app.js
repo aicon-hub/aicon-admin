@@ -300,7 +300,7 @@ function buildCard(st){
     : '<a class="guide-media mono cat-' + escAttr(st.cat) + '" href="../posts/' + st.slug + '.html">' + FALLBACK_SVG + '</a>';
   const search = (st.title + ' ' + st.summary + ' ' + st.chip.toLowerCase() + ' ' + d).toLowerCase().replace(/["']/g,'').replace(/\s+/g,' ').trim();
   const dl = st.deadline
-    ? ' data-deadlines=\'[{"date":"' + st.deadline + '","label":"' + escAttr(st.deadlineLabel || ('Last date ' + fmtDate(st.deadline))).replace(/'/g, '&#39;') + '"}]\'' 
+    ? ' data-deadlines=\'[{"date":"' + st.deadline + '","label":"' + escAttr(st.deadlineLabel || ('Last date ' + fmtDate(st.deadline))).replace(/'/g, '&#39;') + '"}]\' data-expires="' + escAttr(st.deadline) + '"'
     : '';
   return '<article class="guide-card" data-categories="' + escAttr(st.cat) + '" data-search="' + escAttr(search) + '"' + dl + '>' +
     media +

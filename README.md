@@ -15,7 +15,7 @@ Phone-first admin dashboard for [aicon-hub.github.io](https://aicon-hub.github.i
 The dashboard talks to GitHub with a fine-grained personal access token that you create on the `aicon-hub` account:
 
 1. github.com > Settings > Developer settings > Personal access tokens > Fine-grained tokens > Generate new token.
-2. Name `aicon-admin`, expiration 90 days.
+2. Name `aicon-admin`, no expiration. The dashboard token does not expire.
 3. Repository access: only `aicon-hub/aicon-hub.github.io`.
 4. Repository permissions: **Contents: Read and write** (required). **Actions: Read and write** (optional, enables the Telegram button).
 5. Paste the token in the dashboard's Setup tab.
