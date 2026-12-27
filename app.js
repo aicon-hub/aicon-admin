@@ -385,11 +385,18 @@ function validate(st){
   if (!iconFile) missing.push('Official image (used for the share preview and both posters)');
   if (iconFile && /\.svg$/i.test(iconFile.name)) missing.push('A PNG, JPG or WebP image (SVG does not work in a share preview)');
   if (st.tested && !st.testedNote) missing.push('What was tested (one line, for the Tested by AiCoN note)');
-  if (st.facts.length < 3) missing.push('Three quick facts (both posters draw three, and at least one has to carry a number)');
-  else if (!st.facts.some(f => /[0-9\u0D66-\u0D6F]/.test(f))) missing.push('A number in one quick fact (a date, amount, percentage or count)');
   const dash = dashField(st);
   if (dash) missing.push('No en dash or em dash, found in: ' + dash);
   return missing;
+}
+
+/* The posters draw three quick facts, so Publish needs them even though Preview does not:
+   a writer should be able to read the article back before filling them in. */
+function factGaps(st){
+  const gaps = [];
+  if ((st.facts || []).length < 3) gaps.push('Three quick facts (both posters draw three, and at least one has to carry a number)');
+  else if (!st.facts.some(f => /[0-9\u0D66-\u0D6F]/.test(f))) gaps.push('A number in one quick fact (a date, amount, percentage or count)');
+  return gaps;
 }
 
 /* ---------- preview ---------- */
@@ -688,7 +695,7 @@ function logTo(el, msg){
 
 async function doPublish(){
   const st = formState();
-  const missing = validate(st);
+  const missing = validate(st).concat(factGaps(st));
   if (missing.length) { alert('Missing: ' + missing.join(', ')); return; }
   const log = m => logTo($('publish-log'), m);
   $('publish-log').textContent = ''; $('publish-log').hidden = true;

@@ -13,7 +13,7 @@ Phone-first admin dashboard for [aicon-hub.github.io](https://aicon-hub.github.i
   - **Required**: an official link (the sources line), and an official image as PNG, JPG or WebP (the share preview and both posters are made from it).
   - **Government posts**: ask once, then require the Malayalam heading and text, add the language toggle, and add the line "Explainer by AiCoN - not a government publication".
   - **Tested by AiCoN**: the tick needs a one-line note of what was tested, and that note is what the article publishes.
-- **Quick facts** - three are required and at least one has to carry a number, because both posters are built from them and a poster of title, image and disclaimer only is not a poster.
+- **Quick facts** - three are required to publish and at least one has to carry a number, because both posters are built from them and a poster of title, image and disclaimer only is not a poster. Preview does not ask for them, so the article can be read back before the facts are typed.
 - **Posters** - every publish draws a 1080x1080 and a 1080x1920 poster from the official image, the title, the three quick facts and the disclaimer, and commits them to `assets/<slug>/`.
 - **Assets** - push icons, logos and posters into any folder of the site repo.
 - **Posts** - the newest guides as readers see them.
